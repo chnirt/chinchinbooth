@@ -1,5 +1,12 @@
 {
   "HomePage": {
+    "photoCrop": {
+      "title": "I-crop ang larawan",
+      "description": "I-drag ang frame para ilipat ito. I-drag ang alinmang sulok para baguhin ang laki ng 4:3 na crop.",
+      "reset": "I-reset",
+      "apply": "Ilapat ang crop",
+      "error": "Hindi ma-crop ang larawang ito."
+    },
     "title": "Kumusta!",
     "errors": {
       "camera_access_required": "Payagan ang paggamit ng camera sa mga setting ng browser, pagkatapos ay subukan muli.",

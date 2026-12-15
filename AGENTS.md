@@ -27,7 +27,7 @@
 
 ## Hợp đồng cần giữ
 
-- Bước chụp cần đủ 8 ảnh. Nút tải ảnh có sẵn phụ thuộc vào camera đang hoạt động và phiên đang rảnh. Giữ timer, auto capture, undo, filter, mirror và phím tắt.
+- Bước chụp cần đủ 8 ảnh. Cho phép tải ảnh có sẵn khi còn slot và phiên đang rảnh, kể cả khi camera chưa mở. Giữ timer, auto capture, undo, filter, mirror và phím tắt.
 - Layout chọn chính xác 4 hoặc 8 ảnh. Thứ tự chọn là thứ tự đặt ảnh theo cột. JPEG tải trực tiếp giữ kích thước 600 × 1800 hoặc 1200 × 1800. Giữ hộp thoại lưu trên mobile và nhánh mở ảnh của PWA.
 - Ảnh phiên nằm trong bộ nhớ. Chỉ thao tác **Send to phone** gửi JPEG lên Cloudinary. Giữ QR, copy link và chia sẻ qua hệ thống.
 - Giữ cookie locale và luồng reset qua **Retake**.

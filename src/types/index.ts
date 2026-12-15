@@ -5,9 +5,16 @@ export interface StepProgressProps {
   currentStep: number;
 }
 
+export type PhotoCropRect = { x: number; y: number; width: number };
+
+export interface CapturedPhoto {
+  src: string;
+  crop?: { src: string; rect: PhotoCropRect };
+}
+
 export interface PhotoShootProps {
-  capturedImages: string[];
-  setCapturedImages: React.Dispatch<React.SetStateAction<string[]>>;
+  capturedPhotos: CapturedPhoto[];
+  setCapturedPhotos: React.Dispatch<React.SetStateAction<CapturedPhoto[]>>;
   canProceedToLayout: boolean;
   goToLayoutScreen: () => void;
 }

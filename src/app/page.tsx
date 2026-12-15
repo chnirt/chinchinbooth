@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
 import { Navbar } from "@/components/navbar";
 // import { StepProgress } from "@/components/step-progress";
@@ -11,6 +11,7 @@ import { maxQrImageBytes } from "@/lib/qr-limits";
 import { toast } from "sonner";
 import Footer from "@/components/footer";
 import confetti from "canvas-confetti";
+import type { CapturedPhoto } from "@/types";
 
 const PhotoShoot = dynamic(() =>
   import("../components/photo-shoot").then((mod) => mod.PhotoShoot),
@@ -27,7 +28,11 @@ const transitionVariants: Variants = {
 
 export default function PhotoBoothApp() {
   const [step, setStep] = useState<"shoot" | "layout">("shoot");
-  const [capturedImages, setCapturedImages] = useState<string[]>([]);
+  const [capturedPhotos, setCapturedPhotos] = useState<CapturedPhoto[]>([]);
+  const capturedImages = useMemo(
+    () => capturedPhotos.map((photo) => photo.crop?.src ?? photo.src),
+    [capturedPhotos],
+  );
   const [layoutType, setLayoutType] = useState<number>(4);
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [selectedFrame, setSelectedFrame] = useState<string | null>("none");
@@ -44,7 +49,7 @@ export default function PhotoBoothApp() {
   const handleStepChange = () => setStep("layout");
 
   const retakePhotos = () => {
-    setCapturedImages([]);
+    setCapturedPhotos([]);
     setSelectedIndices([]);
     renderedStrip.current = null;
     setStep("shoot");
@@ -190,8 +195,8 @@ export default function PhotoBoothApp() {
         >
           {step === "shoot" ? (
             <PhotoShoot
-              capturedImages={capturedImages}
-              setCapturedImages={setCapturedImages}
+              capturedPhotos={capturedPhotos}
+              setCapturedPhotos={setCapturedPhotos}
               canProceedToLayout={canProceedToLayout}
               goToLayoutScreen={handleStepChange}
             />

@@ -1,5 +1,12 @@
 {
   "HomePage": {
+    "photoCrop": {
+      "title": "Potong foto",
+      "description": "Seret bingkai untuk memindahkannya. Seret salah satu sudut untuk mengubah ukuran area potong 4:3.",
+      "reset": "Atur ulang",
+      "apply": "Terapkan",
+      "error": "Foto ini tidak dapat dipotong."
+    },
     "title": "Halo!",
     "errors": {
       "camera_access_required": "Izinkan akses kamera di pengaturan browser, lalu coba lagi.",

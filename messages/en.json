@@ -1,5 +1,12 @@
 {
   "HomePage": {
+    "photoCrop": {
+      "title": "Crop photo",
+      "description": "Drag the frame to move it. Drag any corner to resize the 4:3 crop.",
+      "reset": "Reset",
+      "apply": "Apply crop",
+      "error": "Could not crop this photo."
+    },
     "title": "Hello!",
     "errors": {
       "camera_access_required": "Allow camera access in your browser settings, then try again.",

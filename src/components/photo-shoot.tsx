@@ -16,11 +16,12 @@ import {
   ArrowRight,
   FlipHorizontal,
   RotateCcw,
+  Crop,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useTranslations } from "next-intl";
-import type { PhotoShootProps } from "@/types";
+import type { CapturedPhoto, PhotoShootProps } from "@/types";
 import { MAX_CAPTURE, TIMER_OPTIONS, DEFAULT_TIMER_INDEX } from "@/constants";
 import { FilterGallery, generateFilterStyle } from "./filter-gallery";
 import type { FilterValues } from "@/types/filters";
@@ -35,19 +36,20 @@ import { useMobile } from "@/hooks/use-mobile";
 import { CameraType, useBoothCamera } from "@/hooks/use-booth-camera";
 import "context-filter-polyfill";
 import UploadPhotoButton from "./upload-photo-button";
+import { PhotoCropDialog } from "./photo-crop-dialog";
 
 const cameraFrameClass =
   "aspect-[4/3] w-full overflow-hidden rounded-xl border";
 
 export function PhotoShoot({
-  capturedImages,
-  setCapturedImages,
+  capturedPhotos,
+  setCapturedPhotos,
   canProceedToLayout,
   goToLayoutScreen,
 }: PhotoShootProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const capturedImagesRef = useRef<HTMLDivElement>(null);
-  const cameraContainerRef = useRef<HTMLDivElement>(null);
+  const capturedPhotosRef = useRef<HTMLDivElement>(null);
+  const [cropPhoto, setCropPhoto] = useState<{ photo: CapturedPhoto; index: number } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const nextCaptureTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -88,7 +90,8 @@ export function PhotoShoot({
 
   const t = useTranslations("HomePage");
 
-  const isMaxCaptureReached = capturedImages.length >= MAX_CAPTURE;
+  const isMaxCaptureReached = capturedPhotos.length >= MAX_CAPTURE;
+  const isShooting = isCapturing || countdown !== null || isAutoSequenceActive;
   const selectedTimer = TIMER_OPTIONS[selectedTimerIndex];
 
   // Create disable variable for Timer button
@@ -166,15 +169,15 @@ export function PhotoShoot({
 
   // Auto-scroll when new capture is added and stop auto sequence if max capture reached
   useEffect(() => {
-    if (capturedImagesRef.current && capturedImages.length > 0) {
-      capturedImagesRef.current.scrollLeft =
-        capturedImagesRef.current.scrollWidth;
+    if (capturedPhotosRef.current && capturedPhotos.length > 0) {
+      capturedPhotosRef.current.scrollLeft =
+        capturedPhotosRef.current.scrollWidth;
     }
     if (isMaxCaptureReached && isAutoSequenceActive) {
       stopAutoSequence();
     }
   }, [
-    capturedImages.length,
+    capturedPhotos.length,
     isMaxCaptureReached,
     isAutoSequenceActive,
     stopAutoSequence,
@@ -182,7 +185,7 @@ export function PhotoShoot({
 
   // After captureImage completes, schedule the next auto capture if in auto mode
   const scheduleNextAutoCapture = useCallback(() => {
-    if (isAutoModeEnabled && capturedImages.length < MAX_CAPTURE - 1) {
+    if (isAutoModeEnabled && capturedPhotos.length < MAX_CAPTURE - 1) {
       nextCaptureTimerRef.current = setTimeout(() => {
         nextCaptureTimerRef.current = null;
         if (!captureRequestedRef.current) return;
@@ -193,7 +196,7 @@ export function PhotoShoot({
       stopAutoSequence();
     }
   }, [
-    capturedImages.length,
+    capturedPhotos.length,
     isAutoModeEnabled,
     selectedTimer,
     stopAutoSequence,
@@ -236,7 +239,7 @@ export function PhotoShoot({
     const imageData = canvas.toDataURL("image/png");
 
     // Remove flash effect and just add the image
-    setCapturedImages((prev) => [...prev, imageData]);
+    setCapturedPhotos((prev) => [...prev, { src: imageData }]);
     setIsCapturing(false);
     scheduleNextAutoCapture();
   }, [
@@ -247,18 +250,14 @@ export function PhotoShoot({
     isMaxCaptureReached,
     isMirrored,
     scheduleNextAutoCapture,
-    setCapturedImages,
+    setCapturedPhotos,
   ]);
 
   const uploadDisabled =
-    !isCameraStarted ||
-    isCapturing ||
-    countdown !== null ||
-    isAutoSequenceActive ||
-    isMaxCaptureReached;
+    isShooting || isMaxCaptureReached;
   // Create disable variable for Undo button
   const undoDisabled =
-    !capturedImages.length || isAutoSequenceActive || countdown !== null;
+    !capturedPhotos.length || isAutoSequenceActive || countdown !== null;
   const captureDisabled =
     !canProceedToLayout &&
     (!isCameraStarted || isMaxCaptureReached || isCapturing);
@@ -287,10 +286,10 @@ export function PhotoShoot({
   // Undo last capture
   const undoCapture = useCallback(() => {
     if (undoDisabled) return;
-    if (capturedImages.length) {
-      setCapturedImages((prev) => prev.slice(0, -1));
+    if (capturedPhotos.length) {
+      setCapturedPhotos((prev) => prev.slice(0, -1));
     }
-  }, [capturedImages.length, setCapturedImages, undoDisabled]);
+  }, [capturedPhotos.length, setCapturedPhotos, undoDisabled]);
 
   // Start capture (single-shot or auto-capture)
   const startCapture = useCallback(() => {
@@ -373,6 +372,7 @@ export function PhotoShoot({
 
   // Keyboard shortcuts
   useEffect(() => {
+    if (cropPhoto) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || ""))
         return;
@@ -421,7 +421,8 @@ export function PhotoShoot({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [
-    capturedImages,
+    cropPhoto,
+    capturedPhotos,
     isCameraStarted,
     isMirrored,
     isCapturing,
@@ -468,8 +469,10 @@ export function PhotoShoot({
   }, [canProceedToLayout, countdown, isAutoSequenceActive, isCameraStarted]);
 
   const handleImageUpload = (images: string[]) => {
-    setCapturedImages((prev) =>
-      prev.length + images.length <= MAX_CAPTURE ? [...prev, ...images] : prev,
+    setCapturedPhotos((prev) =>
+      prev.length + images.length <= MAX_CAPTURE
+        ? [...prev, ...images.map((src) => ({ src }))]
+        : prev,
     );
   };
 
@@ -514,7 +517,6 @@ export function PhotoShoot({
       ) : (
         <div className="flex w-full flex-col gap-2">
           <motion.div
-            ref={cameraContainerRef}
             className={cn(
               cameraFrameClass,
               "bg-muted relative border-gray-200",
@@ -632,7 +634,7 @@ export function PhotoShoot({
               <div className="absolute top-4 right-4 flex items-center gap-1 rounded-lg bg-black/50 px-2 py-1 text-white">
                 <ImageIcon className="h-4 w-4" />
                 <span>
-                  {capturedImages.length}/{MAX_CAPTURE}
+                  {capturedPhotos.length}/{MAX_CAPTURE}
                 </span>
               </div>
             </div>
@@ -680,7 +682,7 @@ export function PhotoShoot({
           <UploadPhotoButton
             onImageUpload={handleImageUpload}
             disabled={uploadDisabled}
-            maxFiles={MAX_CAPTURE - capturedImages.length}
+            maxFiles={MAX_CAPTURE - capturedPhotos.length}
           />
 
           {/* Center - Main capture button */}
@@ -786,19 +788,14 @@ export function PhotoShoot({
 
       {/* Captured images display with standard border */}
       <div
-        ref={capturedImagesRef}
+        ref={capturedPhotosRef}
         className="custom-scrollbar hide-scrollbar flex w-full snap-x gap-1 overflow-x-auto scroll-smooth md:gap-2"
-        style={{
-          height: cameraContainerRef.current
-            ? cameraContainerRef.current.clientHeight / 2.5
-            : "auto",
-        }}
       >
         <AnimatePresence>
-          {capturedImages.map((img, index) => (
+          {capturedPhotos.map((photo, index) => (
             <motion.div
-              key={img}
-              className="relative aspect-[4/3] flex-shrink-0 overflow-hidden rounded-lg border border-gray-200"
+              key={`${index}:${photo.src}`}
+              className="relative aspect-[4/3] w-[35%] max-w-56 shrink-0 overflow-hidden rounded-lg border border-gray-200"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{
@@ -814,28 +811,37 @@ export function PhotoShoot({
               layout
             >
               {/* Image */}
-              <motion.img
-                src={img || "/placeholder.svg"}
-                alt={`Captured ${index}`}
-                className="h-full w-full object-cover"
-                initial={{ filter: "blur(8px)" }}
-                animate={{
-                  filter: "blur(0px)",
-                  transition: { duration: 0.3, delay: 0.1 },
-                }}
-              />
+              <button
+                type="button"
+                className="block h-full w-full cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary disabled:cursor-default"
+                aria-label={`${t("photoCrop.title")} ${index + 1}`}
+                disabled={isShooting}
+                onClick={() => setCropPhoto({ photo, index })}
+              >
+                <motion.img
+                  src={photo.crop?.src ?? photo.src}
+                  alt=""
+                  className="h-full w-full object-cover"
+                  initial={{ filter: "blur(8px)" }}
+                  animate={{
+                    filter: "blur(0px)",
+                    transition: { duration: 0.3, delay: 0.1 },
+                  }}
+                />
+                <Crop aria-hidden="true" className="pointer-events-none absolute right-1 bottom-1 size-6 rounded-full bg-black/60 p-1 text-white" />
+              </button>
 
               {/* Delete button at top-right with better styling */}
               <Button
                 onClick={() =>
-                  setCapturedImages((prev) =>
+                  setCapturedPhotos((prev) =>
                     prev.filter((_, i) => i !== index),
                   )
                 }
                 size="icon"
                 className="absolute top-1 right-1 h-6 w-6 rounded-full opacity-80 hover:opacity-100"
                 aria-label={`Delete image ${index + 1}`}
-                disabled={captureDisabled}
+                disabled={isShooting}
               >
                 <X className="h-3 w-3" />
               </Button>
@@ -864,6 +870,23 @@ export function PhotoShoot({
           ))}
         </AnimatePresence>
       </div>
+      {cropPhoto && (
+        <PhotoCropDialog
+          src={cropPhoto.photo.src}
+          initialRect={cropPhoto.photo.crop?.rect}
+          onClose={() => setCropPhoto(null)}
+          onSave={(src, rect) => {
+            setCapturedPhotos((photos) =>
+              photos.map((photo, index) =>
+                index === cropPhoto.index && photo === cropPhoto.photo
+                  ? { ...photo, crop: { src, rect } }
+                  : photo,
+              ),
+            );
+            setCropPhoto(null);
+          }}
+        />
+      )}
     </div>
   );
 }

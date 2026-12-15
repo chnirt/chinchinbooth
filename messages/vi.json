@@ -1,5 +1,12 @@
 {
   "HomePage": {
+    "photoCrop": {
+      "title": "Cắt ảnh",
+      "description": "Kéo bên trong để di chuyển khung. Kéo một góc để đổi kích thước vùng cắt 4:3.",
+      "reset": "Đặt lại",
+      "apply": "Áp dụng",
+      "error": "Không thể cắt ảnh này."
+    },
     "title": "Xin chào!",
     "errors": {
       "camera_access_required": "Hãy cấp quyền truy cập camera trong cài đặt trình duyệt rồi thử lại.",
