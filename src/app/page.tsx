@@ -182,7 +182,7 @@ export default function PhotoBoothApp() {
   return (
     <div className="booth-shell flex min-h-[100dvh] flex-col overflow-x-clip">
       <Navbar />
-      <AnimatePresence custom={step === "shoot" ? -1 : 1} mode="wait">
+      <AnimatePresence initial={false} custom={step === "shoot" ? -1 : 1} mode="wait">
         <motion.main
           key={step}
           className="flex-1 overflow-hidden"

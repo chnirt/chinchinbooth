@@ -517,16 +517,13 @@ export function PhotoShoot({
         </div>
       ) : (
         <div className="flex w-full flex-col gap-2">
-          <motion.div
+          <div
             className={cn(
               cameraFrameClass,
               "bg-muted relative border-gray-200",
             )}
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
           >
-            <div className="relative h-full w-full">
+            <div className="absolute inset-0">
               <video
                 ref={attachVideo}
                 autoPlay
@@ -534,7 +531,7 @@ export function PhotoShoot({
                 playsInline
                 onPlaying={onVideoPlaying}
                 className={cn(
-                  "block h-full w-full object-cover",
+                  "absolute inset-0 h-full w-full object-cover",
                   isMirrored ? "-scale-x-100" : "",
                 )}
                 style={{ filter: generateFilterStyle(currentFilter) }}
@@ -641,7 +638,7 @@ export function PhotoShoot({
                 </span>
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Filter Gallery with Toggle Button */}
           <motion.div

@@ -21,6 +21,12 @@ export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("PhotoBoothSearch");
   const title = t("title");
   const description = t("description");
+  const shareImage = {
+    url: "/chinchin-booth-share.jpg",
+    width: 1200,
+    height: 630,
+    alt: "ChinChin Booth with a four-photo strip",
+  };
 
   return {
     metadataBase: new URL(siteUrl),
@@ -32,16 +38,14 @@ export async function generateMetadata(): Promise<Metadata> {
       description,
       url: "/",
       siteName: "ChinChin Booth",
-      images: [
-        { url: "/og-image.jpg", width: 980, height: 980, alt: "ChinChin Booth" },
-      ],
+      images: [shareImage],
       type: "website",
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: ["/og-image.jpg"],
+      images: [shareImage],
     },
     verification: { google: "CmR9FlhehVglX9dkwNSyFEp4f62ytM9PzxcFwkhfyIU" },
     other: { "apple-mobile-web-app-title": "ChinChin Booth" },
