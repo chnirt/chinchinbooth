@@ -87,33 +87,6 @@ function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach((track) => track.stop());
 }
 
-async function discoverVideoDevices() {
-  const permissionStream = await navigator.mediaDevices.getUserMedia({
-    video: true,
-  });
-  try {
-    const devices = await navigator.mediaDevices.enumerateDevices();
-    return devices.filter((device) => device.kind === "videoinput");
-  } finally {
-    stopTracks(permissionStream);
-  }
-}
-
-function preferredCameraIndex(cameras: CameraInfo[], isMobile: boolean) {
-  if (!isMobile) return 0;
-
-  const front = cameras.findIndex(({ type }) => type === CameraType.FRONT);
-  if (front >= 0) return front;
-
-  const rear = cameras.findIndex(
-    ({ type }) =>
-      type === CameraType.BACK ||
-      type === CameraType.BACK_ULTRA_WIDE ||
-      type === CameraType.BACK_TELEPHOTO,
-  );
-  return Math.max(0, rear);
-}
-
 function getCameraError(error: unknown, isRetry: boolean) {
   if (error instanceof DOMException) {
     if (error.name === "NotFoundError") return "no-devices";
@@ -129,9 +102,10 @@ function getCameraError(error: unknown, isRetry: boolean) {
 export function useBoothCamera(setMirrored: (mirrored: boolean) => void) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const discoveryRef = useRef<Promise<MediaDeviceInfo[]> | null>(null);
+  const playbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [requestedDeviceId, setRequestedDeviceId] = useState<string>();
   const [cameras, setCameras] = useState<CameraInfo[]>([]);
-  const [currentCameraIndex, selectCamera] = useState(0);
+  const [currentCameraIndex, setCurrentCameraIndex] = useState(0);
   const [isCameraStarted, setIsCameraStarted] = useState(false);
   const [cameraError, setCameraError] = useState<
     "no-devices" | "access" | "blocked" | null
@@ -142,81 +116,80 @@ export function useBoothCamera(setMirrored: (mirrored: boolean) => void) {
   function retryCamera() {
     if (!cameraError || isRetrying) return;
 
-    discoveryRef.current = null;
     setIsRetrying(true);
-    setCameras([]);
     setRetryCount((count) => count + 1);
   }
 
-  const selectedCamera = cameras[currentCameraIndex];
+  function selectCamera(index: number) {
+    const device = cameras[index]?.device;
+    if (device && index !== currentCameraIndex) {
+      setRequestedDeviceId(device.deviceId);
+    }
+  }
 
-  // The error view can unmount the video while a camera retry is in progress.
-  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
-    if (video) video.srcObject = streamRef.current;
-    videoRef.current = video;
+  const clearPlaybackTimer = useCallback(() => {
+    if (playbackTimer.current !== null) clearTimeout(playbackTimer.current);
+    playbackTimer.current = null;
   }, []);
+
+  const showStream = useCallback((video: HTMLVideoElement, stream: MediaStream) => {
+    clearPlaybackTimer();
+    video.muted = true;
+    video.srcObject = stream;
+
+    // Safari can grant access before the video starts producing frames.
+    playbackTimer.current = setTimeout(() => {
+      if (videoRef.current !== video || streamRef.current !== stream) return;
+      stopTracks(stream);
+      streamRef.current = null;
+      video.srcObject = null;
+      setCameraError("access");
+    }, 8000);
+    void video.play().catch(() => {
+      // Autoplay can still succeed. The playing event or timeout resolves startup.
+    });
+  }, [clearPlaybackTimer]);
+
+  const attachVideo = useCallback((video: HTMLVideoElement | null) => {
+    clearPlaybackTimer();
+    videoRef.current = video;
+    if (video && streamRef.current) showStream(video, streamRef.current);
+  }, [clearPlaybackTimer, showStream]);
+
+  const onVideoPlaying = useCallback(() => {
+    if (!streamRef.current || videoRef.current?.srcObject !== streamRef.current) return;
+    clearPlaybackTimer();
+    setIsCameraStarted(true);
+  }, [clearPlaybackTimer]);
 
   useEffect(() => {
     let active = true;
-    discoveryRef.current ??= discoverVideoDevices();
-
-    async function initialize() {
-      try {
-        const devices = await discoveryRef.current;
-        if (!active || !devices) return;
-        if (devices.length === 0) {
-          setCameraError("no-devices");
-          setIsRetrying(false);
-          return;
-        }
-
-        const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
-        const detected = devices.map((device, index) => ({
-          device,
-          type: detectCameraType(device, index, devices.length, isMobile),
-        }));
-        setCameras(detected);
-        selectCamera(preferredCameraIndex(detected, isMobile));
-      } catch (error) {
-        if (!active) return;
-        setCameraError(getCameraError(error, retryCount > 0));
-        setIsRetrying(false);
-      }
-    }
-
-    void initialize();
-    return () => {
-      active = false;
-    };
-  }, [retryCount]);
-
-  useEffect(() => {
-    if (!selectedCamera) return;
-
     let requestId = 0;
     let isStarting = false;
 
     function stopCamera() {
       requestId++;
       isStarting = false;
+      clearPlaybackTimer();
       stopTracks(streamRef.current);
       streamRef.current = null;
       if (videoRef.current) videoRef.current.srcObject = null;
       setIsCameraStarted(false);
     }
 
-    async function startCamera(camera: CameraInfo) {
-      if (isStarting || streamRef.current) return;
+    async function startCamera() {
+      if (!active || isStarting || streamRef.current) return;
       isStarting = true;
       const id = ++requestId;
-      setMirrored(
-        camera.type === CameraType.FRONT || camera.type === CameraType.UNKNOWN,
-      );
+      const isMobile = window.innerWidth < MOBILE_BREAKPOINT;
 
       try {
+        if (!navigator.mediaDevices?.getUserMedia) throw new Error("Camera unavailable");
         const stream = await navigator.mediaDevices.getUserMedia({
           video: {
-            deviceId: { exact: camera.device.deviceId },
+            ...(requestedDeviceId
+              ? { deviceId: { exact: requestedDeviceId } }
+              : isMobile ? { facingMode: { ideal: "user" } } : {}),
             width: { ideal: 1280 },
             height: { ideal: 960 },
           },
@@ -225,10 +198,36 @@ export function useBoothCamera(setMirrored: (mirrored: boolean) => void) {
           stopTracks(stream);
           return;
         }
+
         streamRef.current = stream;
-        if (videoRef.current) videoRef.current.srcObject = stream;
+        const settings = stream.getVideoTracks()[0]?.getSettings();
+        setMirrored(settings?.facingMode ? settings.facingMode === "user" : true);
         setCameraError(null);
-        setIsCameraStarted(true);
+        if (videoRef.current) showStream(videoRef.current, stream);
+
+        // Enumerate while the first stream is live. Reopening the same camera
+        // immediately after releasing a permission stream can stall on iOS.
+        try {
+          const devices = (await navigator.mediaDevices.enumerateDevices()).filter(
+            (device) => device.kind === "videoinput",
+          );
+          if (id !== requestId || streamRef.current !== stream) return;
+          const detected = devices.map((device, index) => ({
+            device,
+            type: detectCameraType(device, index, devices.length, isMobile),
+          }));
+          const index = detected.findIndex(({ device }) =>
+            device.deviceId === (settings?.deviceId || requestedDeviceId),
+          );
+          setCameras(detected);
+          setCurrentCameraIndex(Math.max(0, index));
+          if (!settings?.facingMode && index >= 0) {
+            const type = detected[index].type;
+            setMirrored(type === CameraType.FRONT || type === CameraType.UNKNOWN);
+          }
+        } catch (error) {
+          console.warn("Unable to list cameras:", error);
+        }
       } catch (error) {
         if (id !== requestId) return;
         setCameraError(getCameraError(error, retryCount > 0));
@@ -242,25 +241,31 @@ export function useBoothCamera(setMirrored: (mirrored: boolean) => void) {
 
     const syncVisibility = () => {
       if (document.visibilityState === "visible") {
-        void startCamera(selectedCamera);
+        void startCamera();
       } else {
         stopCamera();
       }
     };
 
-    syncVisibility();
+    queueMicrotask(() => {
+      if (active) syncVisibility();
+    });
     document.addEventListener("visibilitychange", syncVisibility);
-    window.addEventListener("beforeunload", stopCamera);
+    window.addEventListener("pagehide", stopCamera);
+    window.addEventListener("pageshow", syncVisibility);
     return () => {
+      active = false;
       document.removeEventListener("visibilitychange", syncVisibility);
-      window.removeEventListener("beforeunload", stopCamera);
+      window.removeEventListener("pagehide", stopCamera);
+      window.removeEventListener("pageshow", syncVisibility);
       stopCamera();
     };
-  }, [retryCount, selectedCamera, setMirrored]);
+  }, [clearPlaybackTimer, requestedDeviceId, retryCount, setMirrored, showStream]);
 
   return {
     videoRef,
     attachVideo,
+    onVideoPlaying,
     cameras,
     currentCameraIndex,
     selectCamera,

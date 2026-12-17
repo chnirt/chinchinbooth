@@ -13,6 +13,7 @@ Chạy `pnpm install` rồi `pnpm dev`. Mở `http://localhost:3000` và cấp q
 | Hạng mục | Thao tác | Kết quả cần đối chiếu |
 | --- | --- | --- |
 | Camera | Cấp quyền, thử đổi camera nếu có nhiều thiết bị, bật mirror và chọn một filter dễ nhận biết | Preview dùng camera được chọn. Ảnh chụp giữ hiệu ứng mirror và filter khi chúng đang bật. |
+| Tải lại trên iPhone | Mở trang bằng Safari với quyền camera đã cấp, tải lại khi preview đang phát, rồi chuyển tab và quay lại | Camera trước hiện lại sau khi tải trang. Nút chụp bật khi preview phát. Camera dừng khi ẩn tab và mở lại khi quay về. |
 | Đếm ngược | Bắt đầu chụp tự động, hủy trong lúc đếm ngược, sau đó thử chụp tiếp | Lượt đã hủy dừng. Lượt tiếp theo chạy đến khi đủ slot nếu để chuỗi tự động hoàn tất. |
 | Tải ảnh có sẵn | Chặn quyền camera, thêm ảnh có sẵn rồi thử chọn nhiều file hơn số slot còn lại | Có thể thêm ảnh khi camera chưa mở. Nếu chọn quá số slot, ứng dụng báo giới hạn và bỏ qua cả lượt chọn. Khi chọn trong giới hạn, ảnh tải vào giữ màu gốc. |
 | Cắt ảnh | Thêm ảnh dọc, bấm vào ảnh thu nhỏ, thử kéo cả bốn góc để đổi kích thước, rồi kéo bên trong để di chuyển khung bằng chuột hoặc cảm ứng. Đóng rồi mở lại để kiểm tra hủy, sau đó áp dụng, mở lại ảnh để kiểm tra khung cắt đã lưu và tải cả hai layout | Đóng hộp thoại giữ ảnh trước khi chỉnh. Cắt lại mở toàn bộ ảnh gốc với khung đã lưu. Vùng cắt 4:3 xuất hiện giống nhau trong ảnh thu nhỏ, preview và JPEG. |

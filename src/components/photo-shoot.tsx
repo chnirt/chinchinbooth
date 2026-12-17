@@ -64,6 +64,7 @@ export function PhotoShoot({
   const {
     videoRef,
     attachVideo,
+    onVideoPlaying,
     cameras,
     currentCameraIndex,
     selectCamera,
@@ -529,7 +530,9 @@ export function PhotoShoot({
               <video
                 ref={attachVideo}
                 autoPlay
+                muted
                 playsInline
+                onPlaying={onVideoPlaying}
                 className={cn(
                   "block h-full w-full object-cover",
                   isMirrored ? "-scale-x-100" : "",
