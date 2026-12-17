@@ -22,10 +22,10 @@ export async function generateMetadata(): Promise<Metadata> {
   const title = t("title");
   const description = t("description");
   const shareImage = {
-    url: "/chinchin-booth-share.jpg",
+    url: "/chinchin-booth-share-v2.jpg",
     width: 1200,
     height: 630,
-    alt: "ChinChin Booth with a four-photo strip",
+    alt: "ChinChin Booth’s purple camera app icon beside a four-photo strip",
   };
 
   return {
